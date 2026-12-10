@@ -5,7 +5,7 @@
     "name": "Cost Explorer",
     "version": "0.5.1",
     "description": "Explore Dynatrace consumption and costs by feature, cost center and product",
-    "id": "my.dynatrace.cost.explorer",
+    "id": "de.360performance.cost.explorer",
     "scopes": [
       {
         "name": "storage:buckets:read",
