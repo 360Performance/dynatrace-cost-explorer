@@ -1,0 +1,45 @@
+{
+  "$schema": "./.dt-app/app.config.schema.json",
+  "environmentUrl": "https://your-environment-id.apps.dynatrace.com/",
+  "app": {
+    "name": "Cost Explorer",
+    "version": "0.5.1",
+    "description": "Explore Dynatrace consumption and costs by feature, cost center and product",
+    "id": "my.dynatrace.cost.explorer",
+    "scopes": [
+      {
+        "name": "storage:buckets:read",
+        "comment": "Grail query access"
+      },
+      {
+        "name": "storage:system:read",
+        "comment": "read dt.system.events (billing usage events)"
+      },
+      {
+        "name": "settings:objects:read",
+        "comment": "show the names of Davis anomaly detectors in the query usage page"
+      },
+      {
+        "name": "document:documents:read",
+        "comment": "show dashboard and notebook names in the query usage page"
+      },
+      {
+        "name": "app-settings:objects:read",
+        "comment": "read the rate card access settings"
+      },
+      {
+        "name": "app-settings:objects:write",
+        "comment": "save the rate card access settings"
+      },
+      {
+        "name": "state:app-states:read",
+        "comment": "read the cached rate card"
+      },
+      {
+        "name": "state:app-states:write",
+        "comment": "cache the rate card"
+      }
+    ],
+    "icon": "ui/assets/cost-explorer-icon.svg"
+  }
+}

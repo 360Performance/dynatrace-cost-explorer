@@ -1,0 +1,41 @@
+{
+  "$schema": "https://developer.dynatrace.com/docs-assets/schema_strict_apps.json",
+  "dynatrace": "1",
+  "schemaId": "rate-card-access",
+  "version": "1.0.1",
+  "displayName": "Cost Explorer: rate card access",
+  "description": "Lets the Cost Explorer app read your account's rate card (Account Management API) to price consumption as costs. Without it, Cost Explorer falls back to built-in prices.",
+  "multiObject": false,
+  "maturity": "GENERAL_AVAILABILITY",
+  "ownerBasedAccessControl": false,
+  "properties": {
+    "clientId": {
+      "displayName": "OAuth client ID",
+      "description": "OAuth client of a service user with the account-uac-read scope and the account-viewer permission",
+      "type": "text",
+      "default": "",
+      "nullable": false
+    },
+    "clientSecret": {
+      "displayName": "OAuth client secret",
+      "description": "Stored securely. Only Cost Explorer's backend function can read it",
+      "type": "secret",
+      "default": "",
+      "nullable": false
+    },
+    "accountUrn": {
+      "displayName": "Account URN",
+      "description": "Your Dynatrace account, in the form urn:dtaccount:<account-uuid>",
+      "type": "text",
+      "default": "",
+      "nullable": false,
+      "constraints": [
+        {
+          "type": "PATTERN",
+          "customMessage": "Use the form urn:dtaccount:<account-uuid>",
+          "pattern": "^urn:dtaccount:[0-9a-fA-F-]{36}$"
+        }
+      ]
+    }
+  }
+}
