@@ -5,7 +5,6 @@ import { Button } from "@dynatrace/strato-components/buttons";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
 import { Select } from "@dynatrace/strato-components/forms";
-import { TimeframeSelector } from "@dynatrace/strato-components/filters";
 import { DataTable, type DataTableColumnDef as TableColumn } from "@dynatrace/strato-components/tables";
 import { RefreshIcon } from "@dynatrace/strato-icons";
 import { MessageContainer } from "@dynatrace/strato-components/content";
@@ -15,6 +14,7 @@ import {
   // Strato exports the Sankey chart only with a leading underscore (not yet stable); revisit when it is promoted
   _SankeyChart as SankeyChart,
   TreeMap,
+  Sparkline,
   type Timeseries,
 } from "@dynatrace/strato-components/charts";
 
@@ -43,6 +43,7 @@ import {
 } from "./../model";
 import { BarList } from "./../components/BarList";
 import { Panel } from "./../components/Panel";
+import { RangePicker } from "./../components/RangePicker";
 
 const SERIES_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(
   (n) => Colors.Charts.Categorical[`Color0${n}` as "Color01"].Default,
@@ -187,28 +188,56 @@ export const Costs = () => {
     const usage = sumBy(rows, (r) => r.feature, (r) => r.usage);
     const unit = new Map(rows.map((r) => [r.feature, r.unit] as const));
     const prevCost = sumBy(prevRows, (r) => r.feature, (r) => r.cost);
+    const daily = sumBy(rows, (r) => `${r.feature}\u0000${r.day}`, (r) => r.cost);
+    // usage is binned per UTC day, so today's bucket is still filling up and would show as a drop at the end of the line
+    const yesterday = addDays(toDay(new Date()), -1);
+    const trendDays = range.to > yesterday && daysBetween(range.from, yesterday) >= 1 ? daysBetween(range.from, yesterday) + 1 : days;
+    const trendOf = (feature: string): Timeseries[] => [
+      {
+        name: feature,
+        datapoints: Array.from({ length: trendDays }, (_, i) => {
+          const d = addDays(range.from, i);
+          return { start: new Date(d + "T00:00:00Z"), end: new Date(addDays(d, 1) + "T00:00:00Z"), value: daily.get(`${feature}\u0000${d}`) ?? 0 };
+        }),
+      },
+    ];
     return byFeature.map(([feature, cost]) => ({
       feature,
       cost,
       share: total > 0 ? cost / total : 0,
-      usage: `${compact(usage.get(feature) ?? 0)} ${unit.get(feature) ?? ""}`,
+      usage: compact(usage.get(feature) ?? 0),
+      unit: unit.get(feature) ?? "",
       avg: cost / days,
+      trend: trendOf(feature),
       change: (prevCost.get(feature) ?? 0) > 0 ? cost / (prevCost.get(feature) ?? 1) - 1 : null,
     }));
-  }, [rows, prevRows, byFeature, total, days]);
+  }, [rows, prevRows, byFeature, total, days, range.from, range.to]);
   type FeatureRow = (typeof featureTable)[number];
   const columns: TableColumn<FeatureRow>[] = [
     { id: "feature", header: "Feature", accessor: "feature", width: { type: "auto" } },
     { id: "cost", header: "Cost", accessor: "cost", alignment: "right", cell: ({ value }: { value: number }) => <>{money$(value)}</> },
     { id: "share", header: "Share", accessor: "share", alignment: "right", cell: ({ value }: { value: number }) => <>{`${(value * 100).toFixed(1)}%`}</> },
-    { id: "usage", header: "Usage", accessor: "usage", alignment: "right" },
+    { id: "usage", header: "Usage", accessor: "usage", alignment: "right", width: { type: "auto" } },
+    { id: "unit", header: "Unit", accessor: "unit", alignment: "left", width: { type: "auto" } },
+    {
+      id: "trend",
+      header: "Trend",
+      accessor: "trend",
+      disableSorting: true,
+      width: { type: "auto" },
+      cell: ({ value }: { value: Timeseries[] }) => (
+        <div style={{ width: 120, height: 32 }}>
+          <Sparkline data={value} variant="area" color={Colors.Charts.Categorical.Color01.Default} width="100%" height="100%" />
+        </div>
+      ),
+    },
     { id: "avg", header: "Avg / day", accessor: "avg", alignment: "right", cell: ({ value }: { value: number }) => <>{money$(value)}</> },
     { id: "change", header: "vs previous period", accessor: "change", alignment: "right", cell: ({ value }: { value: number | null }) => <>{value === null ? "–" : pct(value)}</> },
   ];
 
   const exportCsv = () => {
-    const lines = ["feature,cost,share,usage,avg_per_day,change_vs_previous"].concat(
-      featureTable.map((r: FeatureRow) => [`"${r.feature}"`, r.cost.toFixed(4), r.share.toFixed(4), `"${r.usage}"`, r.avg.toFixed(4), r.change === null ? "" : r.change.toFixed(4)].join(",")),
+    const lines = ["feature,cost,share,usage,unit,avg_per_day,change_vs_previous"].concat(
+      featureTable.map((r: FeatureRow) => [`"${r.feature}"`, r.cost.toFixed(4), r.share.toFixed(4), r.usage, `"${r.unit}"`, r.avg.toFixed(4), r.change === null ? "" : r.change.toFixed(4)].join(",")),
     );
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
@@ -242,12 +271,7 @@ export const Costs = () => {
           </Paragraph>
         </div>
         <Flex gap={4} alignItems="center">
-          <TimeframeSelector
-            value={{ from: `${range.from}T00:00:00.000Z`, to: `${addDays(range.to, 1)}T00:00:00.000Z` }}
-            onChange={(v) => {
-              if (v) setRange({ from: v.from.absoluteDate.slice(0, 10), to: toDay(new Date(Date.parse(v.to.absoluteDate) - 1)) });
-            }}
-          />
+          <RangePicker range={range} onChange={setRange} />
           <Button onClick={() => void refetch()} disabled={isLoading} aria-label="Refresh" title="Refresh">
             <Button.Prefix>
               <RefreshIcon />
@@ -348,7 +372,11 @@ export const Costs = () => {
             <thead>
               <tr>
                 <th style={{ textAlign: "left", padding: 6 }}>{dimName[0].toUpperCase() + dimName.slice(1)}</th>
-                {heat.feats.map((f) => <th key={f} style={{ textAlign: "right", padding: 6, whiteSpace: "nowrap" }}>{f}</th>)}
+                {heat.feats.map((f) => (
+                  <th key={f} title={f} style={{ textAlign: "right", verticalAlign: "bottom", padding: 6 }}>
+                    <div style={{ width: 120, marginLeft: "auto", lineHeight: 1.25 }}>{f}</div>
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -371,7 +399,7 @@ export const Costs = () => {
       </Panel>
 
       <Panel title="Feature details" actions={<Button onClick={exportCsv}>Export CSV</Button>}>
-        <DataTable data={featureTable} columns={columns} sortable>
+        <DataTable data={featureTable} columns={columns} sortable variant={{ verticalAlignment: "center" }}>
           <DataTable.TableActions />
         </DataTable>
       </Panel>

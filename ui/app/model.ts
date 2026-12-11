@@ -87,6 +87,42 @@ export const toDay = (d: Date): string => d.toISOString().slice(0, 10);
 export const addDays = (day: string, n: number): string => toDay(new Date(Date.parse(day + "T00:00:00Z") + n * DAY));
 export const daysBetween = (a: string, b: string): number => Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / DAY);
 
+export interface RangePreset {
+  label: string;
+  /** first and last day, inclusive */
+  from: string;
+  to: string;
+}
+
+/**
+ * Timeframes offered by the date picker, all in whole days (UTC). "This ..." periods run up to today, so averages per day
+ * are not diluted by days that have not happened yet.
+ */
+export function rangePresets(today: string): RangePreset[] {
+  const d = new Date(today + "T00:00:00Z");
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth();
+  const day = (yy: number, mm: number, dd: number): string => toDay(new Date(Date.UTC(yy, mm, dd)));
+  const monday = bucket(today, "week");
+  const qStart = Math.floor(m / 3) * 3;
+  const last = (n: number): RangePreset => ({ label: `Last ${n} days`, from: addDays(today, -(n - 1)), to: today });
+  return [
+    last(7),
+    last(14),
+    last(30),
+    last(90),
+    { label: "This week", from: monday, to: today },
+    { label: "Last week", from: addDays(monday, -7), to: addDays(monday, -1) },
+    { label: "This month", from: day(y, m, 1), to: today },
+    { label: "Last month", from: day(y, m - 1, 1), to: day(y, m, 0) },
+    { label: "This quarter", from: day(y, qStart, 1), to: today },
+    { label: "Last quarter", from: day(y, qStart - 3, 1), to: day(y, qStart, 0) },
+    { label: "Last 12 months", from: day(y, m - 11, 1), to: today },
+    { label: "Year to date", from: day(y, 0, 1), to: today },
+    { label: "Last year", from: day(y - 1, 0, 1), to: day(y - 1, 11, 31) },
+  ];
+}
+
 export type Granularity = "day" | "week" | "month";
 
 export function bucket(day: string, g: Granularity): string {

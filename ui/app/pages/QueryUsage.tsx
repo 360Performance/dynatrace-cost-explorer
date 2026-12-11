@@ -7,7 +7,6 @@ import { Button } from "@dynatrace/strato-components/buttons";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
 import { Select, Switch } from "@dynatrace/strato-components/forms";
-import { TimeframeSelector } from "@dynatrace/strato-components/filters";
 import { DataTable, type DataTableColumnDef as TableColumn } from "@dynatrace/strato-components/tables";
 import { MessageContainer, ProgressCircle } from "@dynatrace/strato-components/content";
 import { TimeseriesChart, type Timeseries } from "@dynatrace/strato-components/charts";
@@ -28,6 +27,7 @@ import {
 } from "./../queryUsage";
 import { BarList } from "./../components/BarList";
 import { Panel } from "./../components/Panel";
+import { RangePicker } from "./../components/RangePicker";
 
 const SERIES_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(
   (n) => Colors.Charts.Categorical[`Color0${n}` as "Color01"].Default,
@@ -269,12 +269,7 @@ export const QueryUsage = () => {
           </Paragraph>
         </div>
         <Flex gap={4} alignItems="center">
-          <TimeframeSelector
-            value={{ from: `${range.from}T00:00:00.000Z`, to: `${addDays(range.to, 1)}T00:00:00.000Z` }}
-            onChange={(v) => {
-              if (v) setRange({ from: v.from.absoluteDate.slice(0, 10), to: toDay(new Date(Date.parse(v.to.absoluteDate) - 1)) });
-            }}
-          />
+          <RangePicker range={range} onChange={setRange} />
           <Button onClick={() => void refetch()} disabled={isLoading} aria-label="Refresh" title="Refresh">
             <Button.Prefix>
               <RefreshIcon />
