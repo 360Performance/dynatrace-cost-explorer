@@ -3,10 +3,9 @@ import { useDql } from "@dynatrace-sdk/react-hooks";
 import Colors from "@dynatrace/strato-design-tokens/colors";
 import { Button } from "@dynatrace/strato-components/buttons";
 import { Flex } from "@dynatrace/strato-components/layouts";
-import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
-import { Select } from "@dynatrace/strato-components/forms";
+import { Paragraph } from "@dynatrace/strato-components/typography";
+import { Select, ToggleButtonGroup } from "@dynatrace/strato-components/forms";
 import { DataTable, type DataTableColumnDef as TableColumn } from "@dynatrace/strato-components/tables";
-import { RefreshIcon } from "@dynatrace/strato-icons";
 import { MessageContainer } from "@dynatrace/strato-components/content";
 import { ProgressCircle } from "@dynatrace/strato-components/content";
 import {
@@ -43,7 +42,7 @@ import {
 } from "./../model";
 import { BarList } from "./../components/BarList";
 import { Panel } from "./../components/Panel";
-import { RangePicker } from "./../components/RangePicker";
+import { FilterRow } from "./../components/FilterRow";
 
 const SERIES_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(
   (n) => Colors.Charts.Categorical[`Color0${n}` as "Color01"].Default,
@@ -220,18 +219,20 @@ export const Costs = () => {
     { id: "usage", header: "Usage", accessor: "usage", alignment: "right", width: { type: "auto" } },
     { id: "unit", header: "Unit", accessor: "unit", alignment: "left", width: { type: "auto" } },
     {
-      id: "trend",
-      header: "Trend",
-      accessor: "trend",
-      disableSorting: true,
+      id: "avg",
+      header: "Cost",
+      accessor: "avg",
+      alignment: "right",
       width: { type: "auto" },
-      cell: ({ value }: { value: Timeseries[] }) => (
-        <div style={{ width: 120, height: 32 }}>
-          <Sparkline data={value} variant="area" color={Colors.Charts.Categorical.Color01.Default} width="100%" height="100%" />
-        </div>
+      cell: ({ value, rowData }: { value: number; rowData: FeatureRow }) => (
+        <Flex alignItems="center" justifyContent="flex-end" gap={12}>
+          <div style={{ width: 120, height: 32 }}>
+            <Sparkline data={rowData.trend} variant="bar" color={Colors.Charts.Categorical.Color01.Default} width="100%" height="100%" />
+          </div>
+          <div style={{ minWidth: 88, textAlign: "right" }}>{money$(value)} /day</div>
+        </Flex>
       ),
     },
-    { id: "avg", header: "Avg / day", accessor: "avg", alignment: "right", cell: ({ value }: { value: number }) => <>{money$(value)}</> },
     { id: "change", header: "vs previous period", accessor: "change", alignment: "right", cell: ({ value }: { value: number | null }) => <>{value === null ? "–" : pct(value)}</> },
   ];
 
@@ -262,28 +263,11 @@ export const Costs = () => {
   const topKey = byKey[0];
 
   return (
-    <Flex flexDirection="column" gap={16} padding={16}>
-      <Flex justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={8}>
-        <div>
-          <Heading level={1}>Overview</Heading>
-          <Paragraph style={{ color: Colors.Text.Neutral.Default }}>
-            Calculated from billing usage events × rate card. Data of this tenant only. {prices.label}.
-          </Paragraph>
-        </div>
-        <Flex gap={4} alignItems="center">
-          <RangePicker range={range} onChange={setRange} />
-          <Button onClick={() => void refetch()} disabled={isLoading} aria-label="Refresh" title="Refresh">
-            <Button.Prefix>
-              <RefreshIcon />
-            </Button.Prefix>
-          </Button>
-        </Flex>
-      </Flex>
-
-      <Flex gap={8} flexWrap="wrap" alignItems="center">
+    <>
+      <FilterRow info={<>Calculated from billing usage events × rate card. Data of this tenant only. {prices.label}.</>} range={range} onRangeChange={setRange} onRefresh={() => void refetch()} loading={isLoading}>
         {(["cc", "pr", "feature"] as const).map((k) => (
           <Select<string, true> key={k} multiple value={[...filters[k]]} onChange={(v) => setFilter(k, v)}>
-            <Select.Trigger placeholder={k === "cc" ? "Cost center" : k === "pr" ? "Product" : "Feature"} width="220px" />
+            <Select.Trigger placeholder={k === "cc" ? "Cost center" : k === "pr" ? "Product" : "Feature"} width="150px" />
             <Select.Content width="min(520px, 90vw)">
               <Select.Filter />
               {options[k].map((o) => (
@@ -294,115 +278,117 @@ export const Costs = () => {
         ))}
         <Flex gap={4} alignItems="center">
           <Paragraph>Group by</Paragraph>
-          {(["cc", "pr"] as const).map((g) => (
-            <Button key={g} variant={groupBy === g ? "accent" : "default"} onClick={() => setGroupBy(g)}>
-              {g === "cc" ? "Cost center" : "Product"}
-            </Button>
-          ))}
+          <ToggleButtonGroup name="group-by" aria-label="Group by" value={groupBy} onChange={(v) => (v === "cc" || v === "pr") && setGroupBy(v)}>
+            <ToggleButtonGroup.Item value="cc">Cost center</ToggleButtonGroup.Item>
+            <ToggleButtonGroup.Item value="pr">Product</ToggleButtonGroup.Item>
+          </ToggleButtonGroup>
         </Flex>
         <Button onClick={() => setFilters(emptyFilters())} disabled={!anyFilter}>Reset filters</Button>
-      </Flex>
+      </FilterRow>
 
-      {error && <MessageContainer variant="critical"><MessageContainer.Description>{error.message}</MessageContainer.Description></MessageContainer>}
-      {sel.combined && (
-        <MessageContainer variant="warning">
-          <MessageContainer.Description>
-            Cost center and product combined: log retention and metrics ingest are only reported per cost center or per product, so they are left out of this combination.
-          </MessageContainer.Description>
-        </MessageContainer>
-      )}
-      {!sel.combined && groupGap > Math.max(0.5, total * 0.005) && (
-        <MessageContainer variant="warning">
-          <MessageContainer.Description>
-            {`The ${dimName} views leave out ${money$(groupGap)}: log retention and metrics ingest are only reported per ${groupBy === "pr" ? "cost center" : "product"} while that filter is active.`}
-          </MessageContainer.Description>
-        </MessageContainer>
-      )}
-      {isLoading && (
-        <Flex alignItems="center" gap={8}>
-          <ProgressCircle /> <Paragraph>Loading billing usage events…</Paragraph>
-        </Flex>
-      )}
+      <Flex flexDirection="column" gap={16} padding={16}>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
-        {kpi("Total cost", money$(total), deltaText)}
-        {kpi("Average per day", money$(total / days), `${days} days`)}
-        {kpi("Run rate (last 7 days × 30)", money$((lastWeek / 7) * 30), "if usage continues as last week")}
-        {kpi("Top feature", topFeature ? topFeature[0] : "–", topFeature && total > 0 ? `${money$(topFeature[1])} · ${((topFeature[1] / total) * 100).toFixed(0)}%` : undefined)}
-        {kpi(`Top ${dimName}`, topKey ? topKey[0] : "–", topKey && total > 0 ? `${money$(topKey[1])} · ${((topKey[1] / total) * 100).toFixed(0)}%` : undefined)}
-      </div>
-
-      <Panel
-        title="Cost over time by feature"
-        actions={
-          <Flex gap={4}>
-            {(["day", "week", "month"] as const).map((g) => (
-              <Button key={g} variant={gran === g ? "accent" : "default"} onClick={() => setGran(g)}>{g[0].toUpperCase() + g.slice(1)}</Button>
-            ))}
+        {error && <MessageContainer variant="critical"><MessageContainer.Description>{error.message}</MessageContainer.Description></MessageContainer>}
+        {sel.combined && (
+          <MessageContainer variant="warning">
+            <MessageContainer.Description>
+              Cost center and product combined: log retention and metrics ingest are only reported per cost center or per product, so they are left out of this combination.
+            </MessageContainer.Description>
+          </MessageContainer>
+        )}
+        {!sel.combined && groupGap > Math.max(0.5, total * 0.005) && (
+          <MessageContainer variant="warning">
+            <MessageContainer.Description>
+              {`The ${dimName} views leave out ${money$(groupGap)}: log retention and metrics ingest are only reported per ${groupBy === "pr" ? "cost center" : "product"} while that filter is active.`}
+            </MessageContainer.Description>
+          </MessageContainer>
+        )}
+        {isLoading && (
+          <Flex alignItems="center" gap={8}>
+            <ProgressCircle /> <Paragraph>Loading billing usage events…</Paragraph>
           </Flex>
-        }
-      >
-        <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={320} loading={isLoading} />
-      </Panel>
+        )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>
-        <Panel title="By feature">
-          <BarList items={byFeature} selected={filters.feature} format={money$} onToggle={toggle("feature")} colorOf={colorOf} />
-        </Panel>
-        <Panel title="By cost center">
-          <BarList items={ranked(sumBy(filterRows(cur, filters, "cc", "cc"), (r) => r.cc, (r) => r.cost), 20)} selected={filters.cc} format={money$} onToggle={toggle("cc")} />
-        </Panel>
-        <Panel title="By product">
-          <BarList items={ranked(sumBy(filterRows(cur, filters, "pr", "pr"), (r) => r.pr, (r) => r.cost), 20)} selected={filters.pr} format={money$} onToggle={toggle("pr")} />
-        </Panel>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 12 }}>
-        <Panel title={`Where the cost goes: ${dimName} → feature`}>
-          {sankey.length ? <SankeyChart edges={sankey} fromAccessor="from" toAccessor="to" valueAccessor="cost" height={420} /> : <Paragraph>No data.</Paragraph>}
-        </Panel>
-        <Panel title={`${dimNames[0].toUpperCase() + dimNames.slice(1)} and their features`}>
-          {tree.tree.nodes.length ? <TreeMap data={tree} height={420} labelsDisplay="clusters-and-values" /> : <Paragraph>No data.</Paragraph>}
-        </Panel>
-      </div>
-
-      <Panel title={`${dimName[0].toUpperCase() + dimName.slice(1)} × feature`}>
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ borderCollapse: "collapse", fontVariantNumeric: "tabular-nums", width: "100%" }}>
-            <thead>
-              <tr>
-                <th style={{ textAlign: "left", padding: 6 }}>{dimName[0].toUpperCase() + dimName.slice(1)}</th>
-                {heat.feats.map((f) => (
-                  <th key={f} title={f} style={{ textAlign: "right", verticalAlign: "bottom", padding: 6 }}>
-                    <div style={{ width: 120, marginLeft: "auto", lineHeight: 1.25 }}>{f}</div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {heat.ccs.map((c) => (
-                <tr key={c}>
-                  <td style={{ padding: 6, whiteSpace: "nowrap" }}>{c === NOT_SPLIT ? c : c}</td>
-                  {heat.feats.map((f) => {
-                    const v = heat.cell.get(`${c}\u0000${f}`) ?? 0;
-                    return (
-                      <td key={f} title={`${c} · ${f}: ${money$(v)}`} style={{ textAlign: "right", padding: 6, background: v > 0 ? `color-mix(in srgb, ${Colors.Charts.Categorical.Color01.Default} ${Math.round((v / heat.max) * 70)}%, transparent)` : undefined }}>
-                        {v > 0.005 ? money$(v) : ""}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
+          {kpi("Total cost", money$(total), deltaText)}
+          {kpi("Average per day", money$(total / days), `${days} days`)}
+          {kpi("Run rate (last 7 days × 30)", money$((lastWeek / 7) * 30), "if usage continues as last week")}
+          {kpi("Top feature", topFeature ? topFeature[0] : "–", topFeature && total > 0 ? `${money$(topFeature[1])} · ${((topFeature[1] / total) * 100).toFixed(0)}%` : undefined)}
+          {kpi(`Top ${dimName}`, topKey ? topKey[0] : "–", topKey && total > 0 ? `${money$(topKey[1])} · ${((topKey[1] / total) * 100).toFixed(0)}%` : undefined)}
         </div>
-      </Panel>
 
-      <Panel title="Feature details" actions={<Button onClick={exportCsv}>Export CSV</Button>}>
-        <DataTable data={featureTable} columns={columns} sortable variant={{ verticalAlignment: "center" }}>
-          <DataTable.TableActions />
-        </DataTable>
-      </Panel>
-    </Flex>
+        <Panel
+          title="Cost over time by feature"
+          actions={
+            <Flex gap={4}>
+              {(["day", "week", "month"] as const).map((g) => (
+                <Button key={g} variant={gran === g ? "accent" : "default"} onClick={() => setGran(g)}>{g[0].toUpperCase() + g.slice(1)}</Button>
+              ))}
+            </Flex>
+          }
+        >
+          <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={320} loading={isLoading} />
+        </Panel>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>
+          <Panel title="By feature">
+            <BarList items={byFeature} selected={filters.feature} format={money$} onToggle={toggle("feature")} colorOf={colorOf} />
+          </Panel>
+          <Panel title="By cost center">
+            <BarList items={ranked(sumBy(filterRows(cur, filters, "cc", "cc"), (r) => r.cc, (r) => r.cost), 20)} selected={filters.cc} format={money$} onToggle={toggle("cc")} />
+          </Panel>
+          <Panel title="By product">
+            <BarList items={ranked(sumBy(filterRows(cur, filters, "pr", "pr"), (r) => r.pr, (r) => r.cost), 20)} selected={filters.pr} format={money$} onToggle={toggle("pr")} />
+          </Panel>
+        </div>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 12 }}>
+          <Panel title={`Where the cost goes: ${dimName} → feature`}>
+            {sankey.length ? <SankeyChart edges={sankey} fromAccessor="from" toAccessor="to" valueAccessor="cost" height={420} /> : <Paragraph>No data.</Paragraph>}
+          </Panel>
+          <Panel title={`${dimNames[0].toUpperCase() + dimNames.slice(1)} and their features`}>
+            {tree.tree.nodes.length ? <TreeMap data={tree} height={420} labelsDisplay="clusters-and-values" /> : <Paragraph>No data.</Paragraph>}
+          </Panel>
+        </div>
+
+        <Panel title={`${dimName[0].toUpperCase() + dimName.slice(1)} × feature`}>
+          <div style={{ overflowX: "auto" }}>
+            <table style={{ borderCollapse: "collapse", fontVariantNumeric: "tabular-nums", width: "100%" }}>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: "left", padding: 6 }}>{dimName[0].toUpperCase() + dimName.slice(1)}</th>
+                  {heat.feats.map((f) => (
+                    <th key={f} title={f} style={{ textAlign: "right", verticalAlign: "bottom", padding: 6 }}>
+                      <div style={{ width: 120, marginLeft: "auto", lineHeight: 1.25 }}>{f}</div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {heat.ccs.map((c) => (
+                  <tr key={c}>
+                    <td style={{ padding: 6, whiteSpace: "nowrap" }}>{c === NOT_SPLIT ? c : c}</td>
+                    {heat.feats.map((f) => {
+                      const v = heat.cell.get(`${c}\u0000${f}`) ?? 0;
+                      return (
+                        <td key={f} title={`${c} · ${f}: ${money$(v)}`} style={{ textAlign: "right", padding: 6, background: v > 0 ? `color-mix(in srgb, ${Colors.Charts.Categorical.Color01.Default} ${Math.round((v / heat.max) * 70)}%, transparent)` : undefined }}>
+                          {v > 0.005 ? money$(v) : ""}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+
+        <Panel title="Feature details" actions={<Button onClick={exportCsv}>Export CSV</Button>}>
+          <DataTable data={featureTable} columns={columns} sortable fullWidth variant={{ verticalAlignment: "center" }}>
+            <DataTable.TableActions />
+          </DataTable>
+        </Panel>
+      </Flex>
+    </>
   );
 };

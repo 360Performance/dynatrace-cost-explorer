@@ -3,12 +3,11 @@ import { useDql } from "@dynatrace-sdk/react-hooks";
 import Colors from "@dynatrace/strato-design-tokens/colors";
 import { Button } from "@dynatrace/strato-components/buttons";
 import { Flex } from "@dynatrace/strato-components/layouts";
-import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
+import { Paragraph } from "@dynatrace/strato-components/typography";
 import { Select } from "@dynatrace/strato-components/forms";
 import { DataTable, type DataTableColumnDef as TableColumn } from "@dynatrace/strato-components/tables";
 import { MessageContainer, ProgressCircle } from "@dynatrace/strato-components/content";
 import { TimeseriesChart, type Timeseries } from "@dynatrace/strato-components/charts";
-import { RefreshIcon } from "@dynatrace/strato-icons";
 
 import { buildCostQuery } from "./../query";
 import { useAppContext } from "./../AppContext";
@@ -33,7 +32,7 @@ import {
 } from "./../model";
 import { BarList } from "./../components/BarList";
 import { Panel } from "./../components/Panel";
-import { RangePicker } from "./../components/RangePicker";
+import { FilterRow } from "./../components/FilterRow";
 import { SetupBanner } from "./../components/SetupBanner";
 
 /**
@@ -135,30 +134,11 @@ export const Usage = () => {
   );
 
   return (
-    <Flex flexDirection="column" gap={16} padding={16}>
-      <SetupBanner prices={prices} onSetup={openPrices} />
-
-      <Flex justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={8}>
-        <div>
-          <Heading level={1}>Overview</Heading>
-          <Paragraph style={{ color: Colors.Text.Neutral.Default }}>
-            Usage from billing usage events. Data of this tenant only. {prices.label}.
-          </Paragraph>
-        </div>
-        <Flex gap={4} alignItems="center">
-          <RangePicker range={range} onChange={setRange} />
-          <Button onClick={() => void refetch()} disabled={isLoading} aria-label="Refresh" title="Refresh">
-            <Button.Prefix>
-              <RefreshIcon />
-            </Button.Prefix>
-          </Button>
-        </Flex>
-      </Flex>
-
-      <Flex gap={8} flexWrap="wrap" alignItems="center">
+    <>
+      <FilterRow info={<>Usage from billing usage events. Data of this tenant only. {prices.label}.</>} range={range} onRangeChange={setRange} onRefresh={() => void refetch()} loading={isLoading}>
         {(["cc", "pr", "feature"] as const).map((k) => (
           <Select<string, true> key={k} multiple value={[...filters[k]]} onChange={(v) => setFilter(k, v)}>
-            <Select.Trigger placeholder={k === "cc" ? "Cost center" : k === "pr" ? "Product" : "Feature"} width="220px" />
+            <Select.Trigger placeholder={k === "cc" ? "Cost center" : k === "pr" ? "Product" : "Feature"} width="150px" />
             <Select.Content width="min(520px, 90vw)">
               <Select.Filter />
               {options[k].map((o) => (
@@ -168,57 +148,61 @@ export const Usage = () => {
           </Select>
         ))}
         <Button onClick={() => setFilters(emptyFilters())} disabled={!anyFilter}>Reset filters</Button>
-      </Flex>
+      </FilterRow>
 
-      {error && <MessageContainer variant="critical"><MessageContainer.Description>{error.message}</MessageContainer.Description></MessageContainer>}
-      {isLoading && (
-        <Flex alignItems="center" gap={8}>
-          <ProgressCircle /> <Paragraph>Loading billing usage events…</Paragraph>
-        </Flex>
-      )}
+      <Flex flexDirection="column" gap={16} padding={16}>
+        <SetupBanner prices={prices} onSetup={openPrices} />
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
-        {kpi("Features with usage", String(table.length))}
-        {kpi("Cost centers", String(new Set(rows.filter((r) => r.dim !== "pr").map((r) => r.cc)).size))}
-        {kpi("Products", String(new Set(rows.filter((r) => r.dim !== "cc").map((r) => r.pr)).size))}
-        {kpi("Days", String(days), `${range.from} → ${range.to}`)}
-      </div>
-
-      <Panel title="Usage by feature">
-        <DataTable data={table} columns={columns} sortable>
-          <DataTable.TableActions />
-        </DataTable>
-      </Panel>
-
-      <Panel
-        title={current ? `${current}: usage over time` : "Usage over time"}
-        actions={
-          <Flex gap={8} alignItems="center">
-            <Select<string> value={current ?? null} onChange={(v) => setPicked(v)}>
-              <Select.Trigger placeholder="Feature" width="240px" />
-              <Select.Content width="min(420px, 90vw)">
-                {table.map((t) => (
-                  <Select.Option key={t.feature} value={t.feature}>{t.feature}</Select.Option>
-                ))}
-              </Select.Content>
-            </Select>
-            {(["day", "week", "month"] as const).map((g) => (
-              <Button key={g} variant={gran === g ? "accent" : "default"} onClick={() => setGran(g)}>{g[0].toUpperCase() + g.slice(1)}</Button>
-            ))}
+        {error && <MessageContainer variant="critical"><MessageContainer.Description>{error.message}</MessageContainer.Description></MessageContainer>}
+        {isLoading && (
+          <Flex alignItems="center" gap={8}>
+            <ProgressCircle /> <Paragraph>Loading billing usage events…</Paragraph>
           </Flex>
-        }
-      >
-        <TimeseriesChart data={series} variant="bar" height={300} loading={isLoading} />
-      </Panel>
+        )}
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>
-        <Panel title={`${current ?? "Feature"} by cost center`}>
-          <BarList items={byCc} selected={filters.cc} format={fmt} onToggle={toggle("cc")} />
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
+          {kpi("Features with usage", String(table.length))}
+          {kpi("Cost centers", String(new Set(rows.filter((r) => r.dim !== "pr").map((r) => r.cc)).size))}
+          {kpi("Products", String(new Set(rows.filter((r) => r.dim !== "cc").map((r) => r.pr)).size))}
+          {kpi("Days", String(days), `${range.from} → ${range.to}`)}
+        </div>
+
+        <Panel title="Usage by feature">
+          <DataTable data={table} columns={columns} sortable>
+            <DataTable.TableActions />
+          </DataTable>
         </Panel>
-        <Panel title={`${current ?? "Feature"} by product`}>
-          <BarList items={byPr} selected={filters.pr} format={fmt} onToggle={toggle("pr")} />
+
+        <Panel
+          title={current ? `${current}: usage over time` : "Usage over time"}
+          actions={
+            <Flex gap={8} alignItems="center">
+              <Select<string> value={current ?? null} onChange={(v) => setPicked(v)}>
+                <Select.Trigger placeholder="Feature" width="240px" />
+                <Select.Content width="min(420px, 90vw)">
+                  {table.map((t) => (
+                    <Select.Option key={t.feature} value={t.feature}>{t.feature}</Select.Option>
+                  ))}
+                </Select.Content>
+              </Select>
+              {(["day", "week", "month"] as const).map((g) => (
+                <Button key={g} variant={gran === g ? "accent" : "default"} onClick={() => setGran(g)}>{g[0].toUpperCase() + g.slice(1)}</Button>
+              ))}
+            </Flex>
+          }
+        >
+          <TimeseriesChart data={series} variant="bar" height={300} loading={isLoading} />
         </Panel>
-      </div>
-    </Flex>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>
+          <Panel title={`${current ?? "Feature"} by cost center`}>
+            <BarList items={byCc} selected={filters.cc} format={fmt} onToggle={toggle("cc")} />
+          </Panel>
+          <Panel title={`${current ?? "Feature"} by product`}>
+            <BarList items={byPr} selected={filters.pr} format={fmt} onToggle={toggle("pr")} />
+          </Panel>
+        </div>
+      </Flex>
+    </>
   );
 };

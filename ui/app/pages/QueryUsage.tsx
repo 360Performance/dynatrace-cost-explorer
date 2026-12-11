@@ -5,18 +5,16 @@ import { settingsObjectsClient } from "@dynatrace-sdk/client-classic-environment
 import Colors from "@dynatrace/strato-design-tokens/colors";
 import { Button } from "@dynatrace/strato-components/buttons";
 import { Flex } from "@dynatrace/strato-components/layouts";
-import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
-import { Select, Switch } from "@dynatrace/strato-components/forms";
+import { Paragraph } from "@dynatrace/strato-components/typography";
+import { Select, ToggleButtonGroup } from "@dynatrace/strato-components/forms";
 import { DataTable, type DataTableColumnDef as TableColumn } from "@dynatrace/strato-components/tables";
 import { MessageContainer, ProgressCircle } from "@dynatrace/strato-components/content";
 import { TimeseriesChart, type Timeseries } from "@dynatrace/strato-components/charts";
-import { RefreshIcon } from "@dynatrace/strato-icons";
 
 import { useAppContext } from "./../AppContext";
 import { addDays, bucket, bucketEnd, compact, money, ranked, sumBy, toDay, type Granularity } from "./../model";
 import {
   QUERY_TYPES,
-  SYSTEM_APP,
   buildQueryUsageQuery,
   detectorTag,
   docKey,
@@ -27,7 +25,7 @@ import {
 } from "./../queryUsage";
 import { BarList } from "./../components/BarList";
 import { Panel } from "./../components/Panel";
-import { RangePicker } from "./../components/RangePicker";
+import { FilterRow } from "./../components/FilterRow";
 
 const SERIES_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(
   (n) => Colors.Charts.Categorical[`Color0${n}` as "Color01"].Default,
@@ -107,7 +105,6 @@ export const QueryUsage = () => {
   const [range, setRange] = useState(() => ({ from: addDays(toDay(new Date()), -13), to: toDay(new Date()) }));
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [gran, setGran] = useState<Granularity>("day");
-  const [hideSystem, setHideSystem] = useState(false);
   const [metric, setMetric] = useState<"cost" | "gib">("cost");
 
   const type = QUERY_TYPES.find((t) => t.key === typeKey) ?? QUERY_TYPES[0];
@@ -127,11 +124,10 @@ export const QueryUsage = () => {
   });
 
   const all = useMemo(() => parseQueryRows((data?.records ?? []) as Record<string, unknown>[]), [data]);
-  const base = useMemo(() => all.filter((r) => !(hideSystem && r.application === SYSTEM_APP)), [all, hideSystem]);
 
   /** rows passing the filters; `skip` leaves one filter out so its breakdown keeps showing the alternatives */
   const pass = (skip?: keyof Filters) =>
-    base.filter(
+    all.filter(
       (r) =>
         (skip === "application" || !filters.application.size || filters.application.has(r.application)) &&
         (skip === "document" || !filters.document.size || filters.document.has(docKey(r))) &&
@@ -251,36 +247,21 @@ export const QueryUsage = () => {
 
   const options = useMemo(
     () => ({
-      application: [...new Set(base.map((r) => r.application))].sort(),
-      document: [...new Set(base.filter((r) => r.docId).map(docKey))].sort(),
-      user: [...new Set(base.map((r) => r.user))].sort(),
+      application: [...new Set(all.map((r) => r.application))].sort(),
+      document: [...new Set(all.filter((r) => r.docId).map(docKey))].sort(),
+      user: [...new Set(all.map((r) => r.user))].sort(),
     }),
-    [base],
+    [all],
   );
 
   return (
-    <Flex flexDirection="column" gap={16} padding={16}>
-      <Flex justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={8}>
-        <div>
-          <Heading level={1}>Query usage</Heading>
-          <Paragraph style={{ color: Colors.Text.Neutral.Default }}>
-            Who runs the billed {type.label.toLowerCase()} queries: applications, documents, anomaly detectors and users. Data of this tenant only.
-            {priced ? ` Cost is scanned data times the rate card price (${prices.label}).` : ""}
-          </Paragraph>
-        </div>
-        <Flex gap={4} alignItems="center">
-          <RangePicker range={range} onChange={setRange} />
-          <Button onClick={() => void refetch()} disabled={isLoading} aria-label="Refresh" title="Refresh">
-            <Button.Prefix>
-              <RefreshIcon />
-            </Button.Prefix>
-          </Button>
-        </Flex>
-      </Flex>
-
-      <Flex gap={8} flexWrap="wrap" alignItems="center">
+    <>
+      <FilterRow info={<>
+          Who runs the billed {type.label.toLowerCase()} queries: applications, documents, anomaly detectors and users. Data of this tenant only.
+          {priced ? ` Cost is scanned data times the rate card price (${prices.label}).` : ""}
+        </>} range={range} onRangeChange={setRange} onRefresh={() => void refetch()} loading={isLoading}>
         <Select<QueryTypeKey> value={typeKey} onChange={(v) => v && (setTypeKey(v), setFilters(emptyFilters()))}>
-          <Select.Trigger width="200px" />
+          <Select.Trigger width="170px" />
           <Select.Content>
             {QUERY_TYPES.map((t) => (
               <Select.Option key={t.key} value={t.key}>{t.label} queries</Select.Option>
@@ -289,7 +270,7 @@ export const QueryUsage = () => {
         </Select>
         {(["application", "document", "user"] as const).map((k) => (
           <Select<string, true> key={k} multiple value={[...filters[k]]} onChange={(v) => setFilter(k, v)}>
-            <Select.Trigger placeholder={k === "application" ? "Application" : k === "document" ? "Document / detector" : "User"} width="240px" />
+            <Select.Trigger placeholder={k === "application" ? "Application" : k === "document" ? "Document / detector" : "User"} width="170px" />
             <Select.Content width="min(560px, 90vw)">
               <Select.Filter />
               {options[k].map((o) => (
@@ -299,62 +280,63 @@ export const QueryUsage = () => {
           </Select>
         ))}
         <Button onClick={() => setFilters(emptyFilters())} disabled={!anyFilter}>Reset filters</Button>
-        <Switch value={hideSystem} onChange={setHideSystem}>Hide Davis anomaly detection</Switch>
         {priced && (
-          <Flex gap={4}>
-            {(["cost", "gib"] as const).map((m) => (
-              <Button key={m} variant={by === m ? "accent" : "default"} onClick={() => setMetric(m)}>{m === "cost" ? "Cost" : "Scanned data"}</Button>
-            ))}
+          <ToggleButtonGroup name="metric" aria-label="Metric" value={by} onChange={(v) => (v === "cost" || v === "gib") && setMetric(v)}>
+            <ToggleButtonGroup.Item value="cost">Cost</ToggleButtonGroup.Item>
+            <ToggleButtonGroup.Item value="gib">Scanned data</ToggleButtonGroup.Item>
+          </ToggleButtonGroup>
+        )}
+      </FilterRow>
+
+      <Flex flexDirection="column" gap={16} padding={16}>
+
+        {error && <MessageContainer variant="critical"><MessageContainer.Description>{error.message}</MessageContainer.Description></MessageContainer>}
+        {isLoading && (
+          <Flex alignItems="center" gap={8}>
+            <ProgressCircle /> <Paragraph>Loading billing usage events…</Paragraph>
           </Flex>
         )}
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
+          {priced
+            ? kpi("Query cost", money(rows.reduce((s, r) => s + r.gib * rate, 0), prices.currency), gibText(rows.reduce((s, r) => s + r.gib, 0)) + " scanned")
+            : kpi("Scanned data", gibText(rows.reduce((s, r) => s + r.gib, 0)))}
+          {kpi("Queries", compact(queries))}
+          {kpi("Users", String(people), "excluding service users")}
+          {kpi("Top application", topApp ? topApp[0] : "–", topApp && total > 0 ? `${((topApp[1] / total) * 100).toFixed(0)}% of ${by === "cost" ? "cost" : "scanned data"}` : undefined)}
+        </div>
+
+        <Panel
+          title={`${by === "cost" ? "Cost" : "Scanned data"} by application over time`}
+          actions={
+            <Flex gap={4}>
+              {(["day", "week", "month"] as const).map((g) => (
+                <Button key={g} variant={gran === g ? "accent" : "default"} onClick={() => setGran(g)}>{g[0].toUpperCase() + g.slice(1)}</Button>
+              ))}
+            </Flex>
+          }
+        >
+          <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={300} loading={isLoading} />
+        </Panel>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 12 }}>
+          <Panel title="By application">
+            <BarList items={byApp} selected={filters.application} format={fmt} onToggle={toggle("application")} colorOf={(k) => palette[k] ?? OTHER_COLOR} />
+          </Panel>
+          <Panel title="By document or anomaly detector">
+            <BarList items={byDoc} selected={filters.document} format={fmt} onToggle={toggle("document")} label={docLabel} />
+          </Panel>
+          <Panel title="By user">
+            <BarList items={byUser} selected={filters.user} format={fmt} onToggle={toggle("user")} />
+          </Panel>
+        </div>
+
+        <Panel title={`Top consumers${table.length >= TABLE_LIMIT ? ` (first ${TABLE_LIMIT})` : ""}`}>
+          <DataTable data={table} columns={columns} sortable>
+            <DataTable.TableActions />
+          </DataTable>
+        </Panel>
       </Flex>
-
-      {error && <MessageContainer variant="critical"><MessageContainer.Description>{error.message}</MessageContainer.Description></MessageContainer>}
-      {isLoading && (
-        <Flex alignItems="center" gap={8}>
-          <ProgressCircle /> <Paragraph>Loading billing usage events…</Paragraph>
-        </Flex>
-      )}
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
-        {priced
-          ? kpi("Query cost", money(rows.reduce((s, r) => s + r.gib * rate, 0), prices.currency), gibText(rows.reduce((s, r) => s + r.gib, 0)) + " scanned")
-          : kpi("Scanned data", gibText(rows.reduce((s, r) => s + r.gib, 0)))}
-        {kpi("Queries", compact(queries))}
-        {kpi("Users", String(people), "excluding service users")}
-        {kpi("Top application", topApp ? topApp[0] : "–", topApp && total > 0 ? `${((topApp[1] / total) * 100).toFixed(0)}% of ${by === "cost" ? "cost" : "scanned data"}` : undefined)}
-      </div>
-
-      <Panel
-        title={`${by === "cost" ? "Cost" : "Scanned data"} by application over time`}
-        actions={
-          <Flex gap={4}>
-            {(["day", "week", "month"] as const).map((g) => (
-              <Button key={g} variant={gran === g ? "accent" : "default"} onClick={() => setGran(g)}>{g[0].toUpperCase() + g.slice(1)}</Button>
-            ))}
-          </Flex>
-        }
-      >
-        <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={300} loading={isLoading} />
-      </Panel>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 12 }}>
-        <Panel title="By application">
-          <BarList items={byApp} selected={filters.application} format={fmt} onToggle={toggle("application")} colorOf={(k) => palette[k] ?? OTHER_COLOR} />
-        </Panel>
-        <Panel title="By document or anomaly detector">
-          <BarList items={byDoc} selected={filters.document} format={fmt} onToggle={toggle("document")} label={docLabel} />
-        </Panel>
-        <Panel title="By user">
-          <BarList items={byUser} selected={filters.user} format={fmt} onToggle={toggle("user")} />
-        </Panel>
-      </div>
-
-      <Panel title={`Top consumers${table.length >= TABLE_LIMIT ? ` (first ${TABLE_LIMIT})` : ""}`}>
-        <DataTable data={table} columns={columns} sortable>
-          <DataTable.TableActions />
-        </DataTable>
-      </Panel>
-    </Flex>
+    </>
   );
 };
