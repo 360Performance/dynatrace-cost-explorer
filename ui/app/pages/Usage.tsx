@@ -191,7 +191,9 @@ export const Usage = () => {
             </Flex>
           }
         >
-          <TimeseriesChart data={series} variant="bar" height={300} loading={isLoading} />
+          <TimeseriesChart data={series} variant="bar" height={300} loading={isLoading}>
+            <TimeseriesChart.YAxis label={currentUnit} />
+          </TimeseriesChart>
         </Panel>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>

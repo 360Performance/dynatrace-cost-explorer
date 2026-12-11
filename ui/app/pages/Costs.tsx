@@ -327,7 +327,9 @@ export const Costs = () => {
             </Flex>
           }
         >
-          <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={320} loading={isLoading} />
+          <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={320} loading={isLoading}>
+            <TimeseriesChart.YAxis formatter={money$} />
+          </TimeseriesChart>
         </Panel>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>

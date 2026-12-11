@@ -316,7 +316,9 @@ export const QueryUsage = () => {
             </Flex>
           }
         >
-          <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={300} loading={isLoading} />
+          <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={300} loading={isLoading}>
+            <TimeseriesChart.YAxis formatter={fmt} />
+          </TimeseriesChart>
         </Panel>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 12 }}>
