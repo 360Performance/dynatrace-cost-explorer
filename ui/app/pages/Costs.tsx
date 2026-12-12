@@ -204,7 +204,7 @@ export const Costs = () => {
       feature,
       cost,
       share: total > 0 ? cost / total : 0,
-      usage: compact(usage.get(feature) ?? 0),
+      usage: usage.get(feature) ?? 0,
       unit: unit.get(feature) ?? "",
       avg: cost / days,
       trend: trendOf(feature),
@@ -214,15 +214,16 @@ export const Costs = () => {
   type FeatureRow = (typeof featureTable)[number];
   const columns: TableColumn<FeatureRow>[] = [
     { id: "feature", header: "Feature", accessor: "feature", width: { type: "auto" } },
-    { id: "cost", header: "Cost", accessor: "cost", alignment: "right", cell: ({ value }: { value: number }) => <>{money$(value)}</> },
-    { id: "share", header: "Share", accessor: "share", alignment: "right", cell: ({ value }: { value: number }) => <>{`${(value * 100).toFixed(1)}%`}</> },
-    { id: "usage", header: "Usage", accessor: "usage", alignment: "right", width: { type: "auto" } },
+    { id: "cost", header: "Cost", accessor: "cost", alignment: "right", sortType: "number" as const, cell: ({ value }: { value: number }) => <>{money$(value)}</> },
+    { id: "share", header: "Share", accessor: "share", alignment: "right", sortType: "number" as const, cell: ({ value }: { value: number }) => <>{`${(value * 100).toFixed(1)}%`}</> },
+    { id: "usage", header: "Usage", accessor: "usage", alignment: "right", width: { type: "auto" }, sortType: "number" as const, cell: ({ value }: { value: number }) => <>{compact(value)}</> },
     { id: "unit", header: "Unit", accessor: "unit", alignment: "left", width: { type: "auto" } },
     {
       id: "avg",
       header: "Cost",
       accessor: "avg",
       alignment: "right",
+      sortType: "number" as const,
       width: { type: "auto" },
       cell: ({ value, rowData }: { value: number; rowData: FeatureRow }) => (
         <Flex alignItems="center" justifyContent="flex-end" gap={12}>
@@ -233,7 +234,7 @@ export const Costs = () => {
         </Flex>
       ),
     },
-    { id: "change", header: "vs previous period", accessor: "change", alignment: "right", cell: ({ value }: { value: number | null }) => <>{value === null ? "–" : pct(value)}</> },
+    { id: "change", header: "vs previous period", accessor: "change", alignment: "right", sortType: "number" as const, cell: ({ value }: { value: number | null }) => <>{value === null ? "–" : pct(value)}</> },
   ];
 
   const exportCsv = () => {

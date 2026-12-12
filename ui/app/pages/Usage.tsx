@@ -90,8 +90,7 @@ export const Usage = () => {
       feature,
       unit: unit.get(feature) ?? "",
       usage: u,
-      usageText: `${compact(u)} ${unit.get(feature) ?? ""}`,
-      avgText: `${compact(u / days)} ${unit.get(feature) ?? ""}`,
+      avg: u / days,
       activeDays: activeDays.get(feature)?.size ?? 0,
       change: (before.get(feature) ?? 0) > 0 ? u / (before.get(feature) ?? 1) - 1 : null,
     })).sort((a, b) => a.feature.localeCompare(b.feature));
@@ -119,10 +118,10 @@ export const Usage = () => {
 
   const columns: TableColumn<TableRow>[] = [
     { id: "feature", header: "Feature", accessor: "feature" },
-    { id: "usageText", header: "Usage", accessor: "usageText", alignment: "right" },
-    { id: "avgText", header: "Avg / day", accessor: "avgText", alignment: "right" },
-    { id: "activeDays", header: "Active days", accessor: "activeDays", alignment: "right" },
-    { id: "change", header: "vs previous period", accessor: "change", alignment: "right", cell: ({ value }: { value: number | null }) => <>{value === null ? "–" : pct(value)}</> },
+    { id: "usage", header: "Usage", accessor: "usage", alignment: "right", sortType: "number" as const, cell: ({ value, rowData }: { value: number; rowData: TableRow }) => <>{`${compact(value)} ${rowData.unit}`}</> },
+    { id: "avg", header: "Avg / day", accessor: "avg", alignment: "right", sortType: "number" as const, cell: ({ value, rowData }: { value: number; rowData: TableRow }) => <>{`${compact(value)} ${rowData.unit}`}</> },
+    { id: "activeDays", header: "Active days", accessor: "activeDays", alignment: "right", sortType: "number" as const },
+    { id: "change", header: "vs previous period", accessor: "change", alignment: "right", sortType: "number" as const, cell: ({ value }: { value: number | null }) => <>{value === null ? "–" : pct(value)}</> },
   ];
 
   const kpi = (label: string, value: string, sub?: string) => (

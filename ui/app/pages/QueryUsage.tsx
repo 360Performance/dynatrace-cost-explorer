@@ -229,12 +229,12 @@ export const QueryUsage = () => {
     { id: "application", header: "Application", accessor: "application" },
     { id: "document", header: "Document", accessor: "document", width: { type: "auto" } },
     { id: "user", header: "User", accessor: "user" },
-    { id: "queries", header: "Queries", accessor: "queries", alignment: "right", cell: ({ value: v }: { value: number }) => <>{compact(v)}</> },
-    { id: "scanned", header: "Scanned", accessor: "scanned", alignment: "right", cell: ({ rowData }: { rowData: TableRow }) => <>{rowData.scannedText}</> },
+    { id: "queries", header: "Queries", accessor: "queries", alignment: "right", sortType: "number" as const, cell: ({ value: v }: { value: number }) => <>{compact(v)}</> },
+    { id: "scanned", header: "Scanned", accessor: "scanned", alignment: "right", sortType: "number" as const, cell: ({ rowData }: { rowData: TableRow }) => <>{rowData.scannedText}</> },
     ...(priced
-      ? [{ id: "cost", header: "Cost", accessor: "cost", alignment: "right" as const, cell: ({ value: v }: { value: number }) => <>{money(v, prices.currency)}</> }]
+      ? [{ id: "cost", header: "Cost", accessor: "cost", alignment: "right" as const, sortType: "number" as const, cell: ({ value: v }: { value: number }) => <>{money(v, prices.currency)}</> }]
       : []),
-    { id: "share", header: "Share", accessor: "share", alignment: "right", cell: ({ value: v }: { value: number }) => <>{(v * 100).toFixed(1)}%</> },
+    { id: "share", header: "Share", accessor: "share", alignment: "right", sortType: "number" as const, cell: ({ value: v }: { value: number }) => <>{(v * 100).toFixed(1)}%</> },
   ];
 
   const kpi = (label: string, v: string, sub?: string) => (
