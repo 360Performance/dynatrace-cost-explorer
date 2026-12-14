@@ -1,0 +1,56 @@
+name: Release
+
+# Builds the installable app bundle and attaches it to a GitHub release.
+# Push a tag that matches the version in app.config.json and package.json, for example: git tag v0.5.16 && git push --tags
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Install
+        run: npm ci
+
+      - name: Check the tag matches the app version
+        run: |
+          for f in app.config.json package.json; do
+            v=$(node -p "require('./$f').version ?? require('./$f').app?.version")
+            if [ "v$v" != "$GITHUB_REF_NAME" ]; then
+              echo "Tag $GITHUB_REF_NAME does not match the version $v in $f" >&2
+              exit 1
+            fi
+          done
+
+      - name: Lint
+        run: npm run lint
+
+      # builds the app and writes out/artifact.zip without deploying it
+      - name: Package
+        run: npx dt-app deploy --dry-run --non-interactive --no-open
+        env:
+          DT_APP_ENVIRONMENT_URL: ${{ vars.DT_APP_ENVIRONMENT_URL }}
+          DT_APP_OAUTH_CLIENT_ID: ${{ secrets.DT_APP_OAUTH_CLIENT_ID }}
+          DT_APP_OAUTH_CLIENT_SECRET: ${{ secrets.DT_APP_OAUTH_CLIENT_SECRET }}
+          DT_APP_DISABLE_TELEMETRY: "1"
+
+      - name: Name the bundle after the version
+        run: mv out/artifact.zip "out/cost-explorer-${GITHUB_REF_NAME#v}.zip"
+
+      - name: Create the release
+        run: gh release create "$GITHUB_REF_NAME" out/*.zip --title "Cost Explorer ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
