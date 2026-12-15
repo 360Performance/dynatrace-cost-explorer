@@ -1,6 +1,6 @@
 {
   "$schema": "./.dt-app/app.config.schema.json",
-  "environmentUrl": "https://puw99365.apps.dynatrace.com/",
+  "environmentUrl": "https://your-environment-id.apps.dynatrace.com/",
   "app": {
     "name": "Cost Explorer",
     "version": "0.5.16",
