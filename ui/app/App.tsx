@@ -1,3 +1,4 @@
+import Colors from "@dynatrace/strato-design-tokens/colors";
 import { PageLayout, Flex } from "@dynatrace/strato-components/layouts";
 import { Paragraph } from "@dynatrace/strato-components/typography";
 import { ProgressCircle } from "@dynatrace/strato-components/content";
@@ -24,15 +25,21 @@ export const App = () => {
       setShowPrices(true);
     }
   }, [prices.loading, prices.live, prices.configured]);
-  const ctx = useMemo(() => ({ prices, openPrices: () => setShowPrices(true) }), [prices]);
+  const [filterSlot, setFilterSlot] = useState<HTMLElement | null>(null);
+  const ctx = useMemo(() => ({ prices, openPrices: () => setShowPrices(true), filterSlot }), [prices, filterSlot]);
 
   return (
     <AppContext.Provider value={ctx}>
       <PageLayout>
         <PageLayout.Header>
           <Header onOpenPrices={() => setShowPrices(true)} onOpenHelp={() => setShowHelp(true)} needsSetup={!prices.live} />
+          {/* inset divider between the app header and the filter row, like the native apps */}
+          <div style={{ margin: "8px 0 0", borderTop: `1px solid ${Colors.Border.Neutral.Subdued}` }} />
+          {/* pages render their filter row here (FilterRow), so it is part of the header and never scrolls; the negative
+              margins cancel the header padding so the row spans the full width */}
+          <div ref={setFilterSlot} style={{ margin: "0 -8px -8px" }} />
         </PageLayout.Header>
-        <PageLayout.Content>
+        <PageLayout.Content style={{ padding: 0 }}>
           {prices.loading ? (
             <Flex alignItems="center" gap={8} padding={16}>
               <ProgressCircle /> <Paragraph>Loading prices…</Paragraph>

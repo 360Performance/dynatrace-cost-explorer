@@ -21,7 +21,7 @@ export const Header = ({ onOpenPrices, onOpenHelp, needsSetup }: Props) => {
           Overview
         </AppHeader.NavigationItem>
         <AppHeader.NavigationItem as={Link} to="/queries" isSelected={onQueries}>
-          Query usage
+          Query Usage
         </AppHeader.NavigationItem>
       </AppHeader.Navigation>
       <AppHeader.ActionItems>

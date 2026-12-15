@@ -5,6 +5,8 @@ interface AppContextValue {
   prices: Prices;
   /** open the rate card access dialog (the header cog) */
   openPrices: () => void;
+  /** container in the page header where pages render their filter row */
+  filterSlot: HTMLElement | null;
 }
 
 export const AppContext = createContext<AppContextValue | undefined>(undefined);

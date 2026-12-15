@@ -10,11 +10,37 @@ Filters (timeframe, cost center, product, feature) are applied in the browser, s
 
 ## Install into a tenant
 
+The app ID is `my.360performance.cost.explorer`, so it installs without signing. The installing user needs the
+`app-engine:apps:install` permission for `my` apps (part of the default developer policy).
+
+### Option 1: build and deploy from source
+
 ```sh
 npm install
-# set "environmentUrl" in app.config.json to the tenant (https://<env-id>.apps.dynatrace.com/)
-npm run deploy        # first run opens a browser to sign in; needs the app-engine:apps:install permission
+npm run deploy -- --environment-url https://<env-id>.apps.dynatrace.com
 ```
+
+The first run opens a browser to sign in. Alternatively set `environmentUrl` in `app.config.json`.
+
+### Option 2: install a release bundle
+
+Each [release](https://github.com/360Performance/dynatrace-cost-explorer/releases) has a ready-built
+`cost-explorer-<version>.zip`. `dt-app` has no command that installs a zip; the bundle is uploaded to the app registry
+(`POST /platform/app-engine/registry/v1/apps`, scope `app-engine:apps:install`) with a platform token or OAuth token:
+
+```sh
+curl -X POST "https://<env-id>.apps.dynatrace.com/platform/app-engine/registry/v1/apps" \
+  --header "Authorization: Bearer $DT_TOKEN" \
+  --header "Content-Type: application/zip" \
+  --data-binary @cost-explorer-<version>.zip
+```
+
+The response is `202 Accepted`; the install finishes in the background. Check it with
+`GET /platform/app-engine/registry/v1/apps/my.360performance.cost.explorer` (`resourceStatus.status` becomes `OK`).
+The `Content-Type` is not documented by Dynatrace and this upload has not been tried yet; if it is rejected, use
+option 1.
+
+To update, install the newer bundle the same way (the version in the bundle must be higher).
 
 The app then shows up in the Dynatrace app launcher as "Cost Explorer". Users need permission to read
 `storage:buckets:read` and `storage:system:read` (the scopes the app declares in `app.config.json`).
