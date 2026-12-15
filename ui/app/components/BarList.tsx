@@ -17,7 +17,10 @@ export const BarList = ({ items, selected, format, onToggle, colorOf, label }: P
   if (!items.length) return <Paragraph>No data for the current selection.</Paragraph>;
   const max = items[0][1];
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(90px, 36%) 1fr auto", gap: "4px 10px", alignItems: "center" }}>
+    // fit-content(36%): label column hugs the longest label instead of reserving a flat 36% (huge dead gap between
+    // short labels and bars); long labels still cap at 36% and ellipsize via the button's overflow:hidden.
+    // Relative sizing only (Thomas, 15.12.): tracks in %, spacing in em off the 14px body font, no fixed px.
+    <div style={{ display: "grid", gridTemplateColumns: "fit-content(36%) 1fr auto", gap: "0.3em 0.7em", alignItems: "center" }}>
       {items.map(([key, value]) => {
         const on = selected.has(key);
         return (
@@ -32,7 +35,7 @@ export const BarList = ({ items, selected, format, onToggle, colorOf, label }: P
                 overflow: "hidden",
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
-                padding: "2px 6px",
+                padding: "0.15em 0.45em",
                 borderRadius: Borders.Radius.Field.Default,
                 fontWeight: on ? 600 : 400,
                 color: on ? Colors.Text.Primary.Default : Colors.Text.Neutral.Default,
@@ -45,8 +48,8 @@ export const BarList = ({ items, selected, format, onToggle, colorOf, label }: P
               <div
                 style={{
                   width: `${Math.max(1, (value / max) * 100)}%`,
-                  height: 10,
-                  borderRadius: "0 4px 4px 0",
+                  height: "0.72em",
+                  borderRadius: "0 0.3em 0.3em 0",
                   background: colorOf ? colorOf(key) : Colors.Charts.Categorical.Color01.Default,
                 }}
               />
