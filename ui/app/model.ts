@@ -146,8 +146,21 @@ export function previousPeriod(from: string, to: string): { from: string; to: st
 }
 
 // ---------- formatting ----------
+/**
+ * Currency formatting with three documented regimes:
+ * - |x| >= 100: whole units, no decimals (e.g. $4,227).
+ * - 0.005 <= |x| < 100 (and exact 0): two decimals (e.g. $57.36, $0.00).
+ * - 0 < |x| < 0.005: up to three significant digits (e.g. $0.0034, $0.000123).
+ *   Tiny amounts used to round to "$0.00" while their bar still had width, which
+ *   read as a broken tile (task t_d4629242); significant digits keep every
+ *   non-zero row distinguishable down to any magnitude.
+ */
 export function money(x: number, currency: string): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: Math.abs(x) >= 100 ? 0 : 2 }).format(x);
+  const a = Math.abs(x);
+  if (a !== 0 && a < 0.005) {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumSignificantDigits: 3 }).format(x);
+  }
+  return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: a >= 100 ? 0 : 2 }).format(x);
 }
 
 export function compact(x: number): string {
