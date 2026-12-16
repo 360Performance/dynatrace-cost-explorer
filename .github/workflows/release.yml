@@ -35,6 +35,12 @@ jobs:
             fi
           done
 
+      # Checks the Community Marketplace requirements; its manifest marks the release as checked.
+      - name: Check the app against the marketplace requirements
+        uses: 360Performance/dynatrace-community-marketplace/.github/actions/validate-app@v0.16.0
+        with:
+          tag: ${{ github.ref_name }}
+
       - name: Lint
         run: npm run lint
 
@@ -51,6 +57,6 @@ jobs:
         run: mv out/artifact.zip "out/cost-explorer-${GITHUB_REF_NAME#v}.zip"
 
       - name: Create the release
-        run: gh release create "$GITHUB_REF_NAME" out/*.zip --title "Cost Explorer ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" out/*.zip marketplace-manifest.json --title "Cost Explorer ${GITHUB_REF_NAME#v}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
