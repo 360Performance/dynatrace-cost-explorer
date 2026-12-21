@@ -144,6 +144,46 @@ export const Costs = () => {
     return p;
   }, [featureRank]);
 
+  // ---------- cost over time, stacked by cost center or product (follows Group by) ----------
+  const otherKeys = `Other ${dimNames}`;
+  // like the features, colours follow the entity: ranked once over the whole loaded period, never by the current filter
+  const keyRank = useMemo(() => {
+    const key = (r: Row) => (groupBy === "pr" ? r.pr : r.cc);
+    return ranked(sumBy(all.filter((r) => r.dim !== (groupBy === "pr" ? "cc" : "pr")), key, (r) => r.cost)).map((e) => e[0]);
+  }, [all, groupBy]);
+  const keySeries: Timeseries[] = useMemo(() => {
+    const key = (r: Row) => (groupBy === "pr" ? r.pr : r.cc);
+    const top = new Set(keyRank.slice(0, SERIES_COLORS.length));
+    const per = new Map<string, Map<string, number>>();
+    for (const r of groupRows) {
+      const name = top.has(key(r)) ? key(r) : otherKeys;
+      const b = bucket(r.day, gran);
+      const m = per.get(name) ?? new Map<string, number>();
+      m.set(b, (m.get(b) ?? 0) + r.cost);
+      per.set(name, m);
+    }
+    const starts: string[] = [];
+    for (let d = bucket(range.from, gran); d <= range.to; d = bucketEnd(d, gran)) starts.push(d);
+    return [...per.entries()]
+      .sort((a, b) => (a[0] === otherKeys ? 1 : b[0] === otherKeys ? -1 : keyRank.indexOf(a[0]) - keyRank.indexOf(b[0])))
+      .map(([name, m]) => ({
+        name,
+        datapoints: starts.map((s) => ({ start: new Date(s + "T00:00:00Z"), end: new Date(bucketEnd(s, gran) + "T00:00:00Z"), value: m.get(s) ?? 0 })),
+      }));
+  }, [groupRows, groupBy, gran, keyRank, range, otherKeys]);
+  const keyPalette = useMemo(() => {
+    const p: Record<string, string> = { [otherKeys]: OTHER_COLOR };
+    keyRank.slice(0, SERIES_COLORS.length).forEach((k, i) => (p[k] = SERIES_COLORS[i]));
+    return p;
+  }, [keyRank, otherKeys]);
+  const granButtons = (
+    <Flex gap={4}>
+      {(["day", "week", "month"] as const).map((g) => (
+        <Button key={g} variant={gran === g ? "accent" : "default"} onClick={() => setGran(g)}>{g[0].toUpperCase() + g.slice(1)}</Button>
+      ))}
+    </Flex>
+  );
+
   // ---------- sankey: cost center -> feature ----------
   const sankey = useMemo(() => {
     const top = new Set(ranked(sumBy(groupRows, keyOf, (r) => r.cost), 12).map((e) => e[0]));
@@ -320,15 +360,15 @@ export const Costs = () => {
 
         <Panel
           title="Cost over time by feature"
-          actions={
-            <Flex gap={4}>
-              {(["day", "week", "month"] as const).map((g) => (
-                <Button key={g} variant={gran === g ? "accent" : "default"} onClick={() => setGran(g)}>{g[0].toUpperCase() + g.slice(1)}</Button>
-              ))}
-            </Flex>
-          }
+          actions={granButtons}
         >
           <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={320} loading={isLoading}>
+            <TimeseriesChart.YAxis formatter={money$} />
+          </TimeseriesChart>
+        </Panel>
+
+        <Panel title={`Cost over time by ${dimName}`} actions={granButtons}>
+          <TimeseriesChart data={keySeries} variant="bar" colorPalette={keyPalette} height={320} loading={isLoading}>
             <TimeseriesChart.YAxis formatter={money$} />
           </TimeseriesChart>
         </Panel>
