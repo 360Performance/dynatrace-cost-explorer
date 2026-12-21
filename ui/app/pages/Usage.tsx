@@ -32,6 +32,7 @@ import {
 } from "./../model";
 import { BarList } from "./../components/BarList";
 import { Panel } from "./../components/Panel";
+import { LeftAlignedLegend } from "./../components/LeftAlignedLegend";
 import { FilterRow } from "./../components/FilterRow";
 import { SetupBanner } from "./../components/SetupBanner";
 
@@ -190,9 +191,11 @@ export const Usage = () => {
             </Flex>
           }
         >
-          <TimeseriesChart data={series} variant="bar" height={300} loading={isLoading}>
-            <TimeseriesChart.YAxis label={currentUnit} />
-          </TimeseriesChart>
+          <LeftAlignedLegend>
+            <TimeseriesChart data={series} variant="bar" height={300} loading={isLoading}>
+              <TimeseriesChart.YAxis label={currentUnit} />
+            </TimeseriesChart>
+          </LeftAlignedLegend>
         </Panel>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>

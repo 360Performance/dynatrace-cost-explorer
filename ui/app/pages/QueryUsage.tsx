@@ -25,6 +25,7 @@ import {
 } from "./../queryUsage";
 import { BarList } from "./../components/BarList";
 import { Panel } from "./../components/Panel";
+import { LeftAlignedLegend } from "./../components/LeftAlignedLegend";
 import { FilterRow } from "./../components/FilterRow";
 
 const SERIES_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(
@@ -316,9 +317,11 @@ export const QueryUsage = () => {
             </Flex>
           }
         >
-          <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={300} loading={isLoading}>
-            <TimeseriesChart.YAxis formatter={fmt} />
-          </TimeseriesChart>
+          <LeftAlignedLegend>
+            <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={300} loading={isLoading}>
+              <TimeseriesChart.YAxis formatter={fmt} />
+            </TimeseriesChart>
+          </LeftAlignedLegend>
         </Panel>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", gap: 12 }}>

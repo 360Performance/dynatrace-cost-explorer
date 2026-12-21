@@ -42,6 +42,7 @@ import {
 } from "./../model";
 import { BarList } from "./../components/BarList";
 import { Panel } from "./../components/Panel";
+import { LeftAlignedLegend } from "./../components/LeftAlignedLegend";
 import { FilterRow } from "./../components/FilterRow";
 
 const SERIES_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(
@@ -362,15 +363,19 @@ export const Costs = () => {
           title="Cost over time by feature"
           actions={granButtons}
         >
-          <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={320} loading={isLoading}>
-            <TimeseriesChart.YAxis formatter={money$} />
-          </TimeseriesChart>
+          <LeftAlignedLegend>
+            <TimeseriesChart data={series} variant="bar" colorPalette={palette} height={320} loading={isLoading}>
+              <TimeseriesChart.YAxis formatter={money$} />
+            </TimeseriesChart>
+          </LeftAlignedLegend>
         </Panel>
 
         <Panel title={`Cost over time by ${dimName}`} actions={granButtons}>
-          <TimeseriesChart data={keySeries} variant="bar" colorPalette={keyPalette} height={320} loading={isLoading}>
-            <TimeseriesChart.YAxis formatter={money$} />
-          </TimeseriesChart>
+          <LeftAlignedLegend>
+            <TimeseriesChart data={keySeries} variant="bar" colorPalette={keyPalette} height={320} loading={isLoading}>
+              <TimeseriesChart.YAxis formatter={money$} />
+            </TimeseriesChart>
+          </LeftAlignedLegend>
         </Panel>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 12 }}>
