@@ -20,7 +20,7 @@
     "node": ">=20.19.0"
   },
   "author": "",
-  "license": "ISC",
+  "license": "SEE LICENSE IN LICENSE",
   "dependencies": {
     "@dynatrace-sdk/app-environment": "^1.1.6",
     "@dynatrace-sdk/client-app-settings-v2": "^1.3.2",
