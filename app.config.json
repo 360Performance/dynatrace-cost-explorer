@@ -3,7 +3,7 @@
   "environmentUrl": "https://your-environment-id.apps.dynatrace.com/",
   "app": {
     "name": "Cost Explorer",
-    "version": "0.5.20",
+    "version": "0.5.21",
     "description": "Explore Dynatrace consumption and costs by feature, cost center and product",
     "id": "my.360performance.cost.explorer",
     "scopes": [

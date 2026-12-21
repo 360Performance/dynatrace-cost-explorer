@@ -1,6 +1,6 @@
 {
   "name": "dt-cost-app",
-  "version": "0.5.20",
+  "version": "0.5.21",
   "description": "A starting project with routing, fetching data, and charting",
   "scripts": {
     "build": "dt-app build --optimize --enable-code-splitting",
